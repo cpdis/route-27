@@ -5,7 +5,9 @@ name: Health check
 # the trip stop list or service notices stop coming through.
 on:
   schedule:
-    - cron: "30 0 * * *" # 08:30 Perth, when route 27 is busy
+    # 07:17 Perth. An off-peak minute, because GitHub delays runs queued on the
+    # half hour; the script still softens departures checks if a run lands at night.
+    - cron: "17 23 * * *"
   workflow_dispatch:
     inputs:
       base_url:

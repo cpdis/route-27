@@ -10,6 +10,15 @@ const STOPS = ["10106", "10091"];
 const MAX_AGE_MS = 10 * 60_000;
 const RETRY_DELAY_MS = Number(process.env.RETRY_DELAY_MS ?? 20_000);
 
+// GitHub starts scheduled runs late, sometimes by more than twelve hours, so a run
+// aimed at 7:17 am can land at 11 pm Perth. Outside route 27's busy hours Transperth
+// can stop answering for a stop with no buses left, which the site turns into a 503.
+// A departures failure then is reported as a warning, not an email.
+const perthHour = Number(new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Australia/Perth", hour: "2-digit", hourCycle: "h23",
+}).format(new Date()));
+const SERVICE_HOURS = process.env.STRICT === "1" || (perthHour >= 6 && perthHour < 21);
+
 const failures = [];
 const warnings = [];
 const fail = (msg) => { failures.push(msg); console.log("✗ " + msg); };
@@ -29,7 +38,7 @@ async function get(path) {
 }
 
 /** One retry, so a single slow Transperth answer or cold start does not send an email. */
-async function check(name, path, validate) {
+async function check(name, path, validate, soft = false) {
   let problem = "";
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
@@ -44,7 +53,8 @@ async function check(name, path, validate) {
       await sleep(RETRY_DELAY_MS);
     }
   }
-  fail(`${name}: ${problem}`);
+  if (soft) warn(`${name}: ${problem} (outside service hours, ${perthHour}:00 Perth, so not a failure)`);
+  else fail(`${name}: ${problem}`);
   return null;
 }
 
@@ -61,7 +71,7 @@ function departuresProblem(stop) {
   };
 }
 
-console.log(`Route 27 health check against ${BASE_URL}`);
+console.log(`Route 27 health check against ${BASE_URL} at ${perthHour}:00 Perth${SERVICE_HOURS ? "" : " (outside service hours)"}`);
 
 const page = await check("page", "/", ({ status, text }) =>
   status !== 200 ? `HTTP ${status}` : text.includes("Route 27") ? "" : "page does not mention Route 27");
@@ -69,7 +79,7 @@ if (page) pass("page loads");
 
 let tripRef = null;
 for (const stop of STOPS) {
-  const res = await check(`departures ${stop}`, `/api/departures?stop=${stop}`, departuresProblem(stop));
+  const res = await check(`departures ${stop}`, `/api/departures?stop=${stop}`, departuresProblem(stop), !SERVICE_HOURS);
   if (!res) continue;
   const deps = res.body.departures;
   const live = deps.filter((d) => d.live).length;
