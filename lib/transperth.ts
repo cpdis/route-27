@@ -167,6 +167,7 @@ function parseTripRef(entry: any, scheduled: string): TripRef | null {
 /** Turn a raw GetStopTimetableAsync body into the public payload (route 27 only). */
 export function parseStopTimetable(body: any, stop: StopId, now = Date.now()): DeparturesPayload {
   if (body?.result !== "success" || !body?.stop) {
+    console.error("Unexpected Transperth timetable body: " + JSON.stringify(body)?.slice(0, 600));
     throw new UpstreamError("Unexpected Transperth timetable response");
   }
   const rows: Departure[] = [];
