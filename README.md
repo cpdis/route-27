@@ -94,8 +94,11 @@ Tests run against real Transperth responses saved in `tests/fixtures`.
 Vercel builds every push; `main` goes to production at 27.cpd.dev (Cloudflare DNS, CNAME to
 Vercel, not proxied). Functions run in `syd1` (see `vercel.json`).
 
-GitHub Actions run the checks on every pull request and a **daily health check** at 08:30
-Perth against the live site. A failure emails the repo owner, which is the early warning that
+GitHub Actions run the checks on every pull request and a **daily health check** queued for 07:17
+Perth against the live site. GitHub often starts scheduled runs hours late; if a run lands
+outside 6 am to 9 pm Perth, departures problems are logged as warnings rather than failures,
+because Transperth can stop answering for a stop with no buses left (`STRICT=1` turns that
+off). A failure emails the repo owner, which is the early warning that
 Transperth changed something. Run it by hand from the Actions tab, or locally with
 `npm run health`. Set the repository variable `HEALTH_BASE_URL` to check another deployment.
 GitHub turns off scheduled workflows in public repositories after 60 days without a commit;
