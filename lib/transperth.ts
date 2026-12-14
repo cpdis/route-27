@@ -166,7 +166,20 @@ function parseTripRef(entry: any, scheduled: string): TripRef | null {
 
 /** Turn a raw GetStopTimetableAsync body into the public payload (route 27 only). */
 export function parseStopTimetable(body: any, stop: StopId, now = Date.now()): DeparturesPayload {
-  if (body?.result !== "success" || !body?.stop) {
+  if (body?.result !== "success") {
+    console.error("Unexpected Transperth timetable body: " + JSON.stringify(body)?.slice(0, 600));
+    throw new UpstreamError("Unexpected Transperth timetable response");
+  }
+  // Once a stop has no services left in the search window (late at night at Bagot Rd),
+  // Transperth answers {"result":"success","trips":[],"stops":[]} with no stop object.
+  if (!body.stop && Array.isArray(body.trips) && body.trips.length === 0) {
+    return {
+      stop, stopName: STOPS[stop].name,
+      direction: STOPS[stop].direction, destination: STOPS[stop].destination,
+      source: "Transperth", fetchedAt: new Date(now).toISOString(), departures: [],
+    };
+  }
+  if (!body.stop) {
     console.error("Unexpected Transperth timetable body: " + JSON.stringify(body)?.slice(0, 600));
     throw new UpstreamError("Unexpected Transperth timetable response");
   }
