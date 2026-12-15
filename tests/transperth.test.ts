@@ -88,6 +88,16 @@ describe("parseStopTimetable", () => {
   it("rejects an unexpected body", () => {
     expect(() => parseStopTimetable({ result: "error" }, "10106", now)).toThrow(/Unexpected/);
   });
+
+  it("treats a stop with no services left as an empty list", () => {
+    // Captured from Transperth for 10106 at 22:42 Perth on 2026-12-14.
+    const payload = parseStopTimetable({ result: "success", trips: [], stops: [] }, "10106", now);
+    expect(payload).toMatchObject({ stop: "10106", stopName: "Bagot Rd before Rowland St", departures: [] });
+  });
+
+  it("still rejects a success body that has trips but no stop", () => {
+    expect(() => parseStopTimetable({ result: "success", trips: [{}] }, "10106", now)).toThrow(/Unexpected/);
+  });
 });
 
 describe("parseTrip", () => {
